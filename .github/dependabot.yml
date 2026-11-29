@@ -4,12 +4,26 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    # Match .npmrc's min-release-age so Dependabot doesn't propose versions npm
+    # would refuse to resolve locally.
+    cooldown:
+      default-days: 7
     groups:
-      dependencies:
+      # Minor and patch updates land together in one PR. Major updates are left
+      # out of the group, so each arrives as its own PR to review and test
+      # (e.g. Electron, which needs the e2e suite and a packaged build check).
+      minor-and-patch:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
