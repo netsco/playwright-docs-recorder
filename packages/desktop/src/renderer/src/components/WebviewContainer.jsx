@@ -133,6 +133,9 @@ export const WebviewContainer = forwardRef(function WebviewContainer(props, ref)
       // Re-sync recording state after navigation
       const { isRecording: rec, recordActions: ra, customCSS: css } = recordingStateRef.current;
       if (rec) {
+        // Replay scripts and refetch need every page the recording visited.
+        callbacksRef.current.onRecordAction?.({ type: 'goto', url: e.url });
+
         // Small delay to let the page initialize
         setTimeout(() => {
           if (domReadyRef.current) {

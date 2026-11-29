@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateScript } from '../script-generator.js';
+import { generateScript, normalizeViewport } from '../script-generator.js';
 
 describe('generateScript', () => {
   const baseRecording = {
@@ -21,6 +21,12 @@ describe('generateScript', () => {
         viewport: { width: 1920, height: 1080 }
       });
       expect(script).toContain('viewport: { width: 1920, height: 1080 }');
+    });
+
+    it('accepts a "WIDTHxHEIGHT" viewport string, as desktop recordings store it', () => {
+      const script = generateScript({ ...baseRecording, viewport: '1680x950' });
+      expect(script).toContain('viewport: { width: 1680, height: 950 }');
+      expect(script).not.toContain('undefined');
     });
 
     it('launches browser in non-headless mode', () => {
@@ -203,5 +209,19 @@ describe('generateScript', () => {
       expect(clickIndex).toBeLessThan(fillIndex);
       expect(fillIndex).toBeLessThan(screenshotIndex);
     });
+  });
+});
+
+describe('normalizeViewport', () => {
+  it('keeps a valid object', () => {
+    expect(normalizeViewport({ width: 800, height: 600 })).toEqual({ width: 800, height: 600 });
+  });
+
+  it('parses a "WIDTHxHEIGHT" string', () => {
+    expect(normalizeViewport('1920x980')).toEqual({ width: 1920, height: 980 });
+  });
+
+  it.each([undefined, null, '', 'custom', '0x0', { width: 'a' }])('falls back to 1280x720 for %j', (input) => {
+    expect(normalizeViewport(input)).toEqual({ width: 1280, height: 720 });
   });
 });
