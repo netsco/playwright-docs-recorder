@@ -72,6 +72,20 @@ appImage:
 deb:
   artifactName: DocRecorder-${version}-linux.deb
 
+# Electron fuses, flipped at package time. Off: running the app as plain Node
+# (ELECTRON_RUN_AS_NODE) and NODE_OPTIONS, which would let other programs run
+# code with the signed app's identity and permissions. On: only load app code
+# from the asar, and check it against the hash in Info.plist (afterPack keeps
+# that hash current). --inspect stays allowed: Playwright needs it to drive the
+# packaged app in e2e.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  enableNodeCliInspectArguments: true
+  resetAdHocDarwinSignature: true
+
 # asar required for macOS (framework symlinks fail without it)
 # afterPack hook extracts the asar, replaces node_modules, and repacks
 asar: true
