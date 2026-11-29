@@ -30,6 +30,9 @@ npm run desktop
 # Desktop - Build for distribution
 npm run desktop:build
 
+# Desktop e2e tests (Playwright driving Electron; runs hidden, E2E_HEADED=1 to watch)
+npm run test:e2e
+
 # Replay a recorded session
 node doc-output/recorded-script.js
 
