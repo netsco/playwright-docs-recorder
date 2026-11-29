@@ -1,4 +1,4 @@
-const { generateScript } = require('./script-generator');
+const { generateScript, normalizeViewport } = require('./script-generator');
 const { generateMarkdown } = require('./markdown-generator');
 const { getLegendHTML, getLegendStyles, getKbdStyles } = require('./recorder-ui');
 
@@ -52,6 +52,7 @@ function getAnnotationRenderer() {
 
 module.exports = {
   generateScript,
+  normalizeViewport,
   generateMarkdown,
   slugify,
   getLegendHTML,

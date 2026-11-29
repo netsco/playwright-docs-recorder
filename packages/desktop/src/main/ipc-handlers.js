@@ -1,7 +1,7 @@
 const { app, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { slugify } = require('@doc-recorder/shared');
+const { slugify, normalizeViewport } = require('@doc-recorder/shared');
 const { getSettingsStore, addRecentUrl } = require('./settings-store');
 const {
   saveRecording,
@@ -210,7 +210,7 @@ function registerIpcHandlers() {
 
     // Determine effective settings (project defaults + overrides)
     const projectSettings = project.settings || {};
-    const viewport = options.viewport || projectSettings.viewport || settings.get('viewport');
+    const viewport = normalizeViewport(options.viewport || projectSettings.viewport || settings.get('viewport'));
     const injectCSS = options.injectCSS !== undefined ? options.injectCSS : projectSettings.injectCSS;
     const customCSS = options.customCSS !== undefined ? options.customCSS : projectSettings.customCSS;
 

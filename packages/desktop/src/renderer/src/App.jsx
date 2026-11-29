@@ -316,6 +316,10 @@ function AppContent() {
           });
 
           if (result.success) {
+            // The webview loaded the start URL before recording began, so
+            // record it now; later navigations are recorded as they happen.
+            await api.recordAction({ type: 'goto', url: fullUrl });
+
             // Parse viewport string (e.g. "1680x950") to object
             const [vw, vh] = viewport.split('x').map(Number);
             dispatch({

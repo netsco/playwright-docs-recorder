@@ -10,8 +10,30 @@
  * @param {string} recording.mdFilename - Output markdown filename (default: 'screenshots.md')
  * @returns {string} - Complete Playwright script as string
  */
+/**
+ * Normalise a viewport to {width, height}. Accepts an object or a "WIDTHxHEIGHT"
+ * string (the desktop app stored viewports as strings), falling back to 1280x720.
+ * @param {Object|string} viewport
+ * @returns {{width: number, height: number}}
+ */
+function normalizeViewport(viewport) {
+  let width;
+  let height;
+  if (typeof viewport === 'string') {
+    [width, height] = viewport.toLowerCase().split('x').map(Number);
+  } else if (viewport && typeof viewport === 'object') {
+    width = Number(viewport.width);
+    height = Number(viewport.height);
+  }
+  if (Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0) {
+    return { width, height };
+  }
+  return { width: 1280, height: 720 };
+}
+
 function generateScript(recording) {
-  const { title, viewport, actions, screenshots, separator = '---', mdFilename = 'screenshots.md' } = recording;
+  const { title, actions, screenshots, separator = '---', mdFilename = 'screenshots.md' } = recording;
+  const viewport = normalizeViewport(recording.viewport);
   const titleJson = title ? JSON.stringify(title) : 'null';
   const screenshotsJson = JSON.stringify(screenshots);
   const separatorJson = separator ? JSON.stringify(separator) : 'null';
@@ -93,4 +115,4 @@ function generateScript(recording) {
   return lines.join('\n');
 }
 
-module.exports = { generateScript };
+module.exports = { generateScript, normalizeViewport };
