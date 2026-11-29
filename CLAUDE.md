@@ -162,20 +162,19 @@ Both CLI and desktop output to `doc-output/` (or custom dir):
 
 ## Build Maintenance
 
-When adding or updating dependencies in `packages/desktop/package.json`, you MUST update `packages/desktop/electron-builder.yml` to include the new modules and their transitive dependencies.
+When adding or updating runtime (main-process) dependencies in `packages/desktop/package.json`, you MUST update the `dependencies` list in `packages/desktop/scripts/prebuild.js` with the new modules and their transitive dependencies.
 
-**Why:** The electron-builder config manually specifies which node_modules to bundle. Missing dependencies cause runtime errors like "Cannot find module 'xyz'".
+**Why:** `prebuild.js` copies a hand-maintained list of main-process modules into `packages/desktop/node_modules`, and `scripts/afterPack.js` repacks `app.asar` with exactly those. Missing dependencies cause runtime errors like "Cannot find module 'xyz'" in the packaged app only. Renderer dependencies (React, Radix, marked) are bundled by Vite and don't belong in the list.
 
 **How to update:**
-1. Add the new dependency to package.json and run `npm install`
-2. Check the dependency's transitive deps: `npm ls <package-name> --all`
-3. Add entries to the `files` section in `electron-builder.yml`:
-   ```yaml
-   - from: "../../node_modules/<package-name>"
-     to: "node_modules/<package-name>"
-   ```
-4. Run `npm run desktop:build` to verify the build works
-5. Test the built app to ensure no missing module errors
+1. Add the dependency to package.json and run `npm install`
+2. Check its transitive deps: `npm ls <package-name> --all`
+3. Add each top-level module to the `dependencies` array in `scripts/prebuild.js`
+4. Run `npm run desktop:build` and check the log shows `0 not found`
+5. Run the e2e suite against the packaged app:
+   `E2E_APP_PATH="dist/mac-arm64/Documentation Recorder.app/Contents/MacOS/Documentation Recorder" npx playwright test -c packages/desktop/e2e`
+
+**Electron version:** `electron` is pinned exactly in both package.json files; electron-builder reads that pin, so don't add `electronVersion` to `electron-builder.yml` (a unit test enforces this).
 
 **Pre-commit hook:** A build test runs automatically when package.json, package-lock.json, or electron-builder.yml changes.
 
