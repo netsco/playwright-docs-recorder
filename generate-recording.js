@@ -3,6 +3,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { normalizeViewport } = require('@doc-recorder/shared');
 
 /**
  * Generates a polished screen recording from recorded actions
@@ -47,7 +48,8 @@ class RecordingGenerator {
     // Handle both old format (array) and new format (object with actions array)
     const rawActions = Array.isArray(data) ? data : data.actions;
     const actions = this.filterActions(rawActions);
-    const viewport = data.viewport || this.videoSize;
+    // Desktop recordings may store the viewport as a "WIDTHxHEIGHT" string.
+    const viewport = data.viewport ? normalizeViewport(data.viewport) : this.videoSize;
 
     // Setup output
     fs.mkdirSync(this.outputDir, { recursive: true });

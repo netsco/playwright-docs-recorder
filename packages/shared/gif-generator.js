@@ -8,6 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { normalizeViewport } = require('./script-generator');
 
 /**
  * Generate an animated GIF for a single action
@@ -243,7 +244,7 @@ async function generateAllActionGifs({ actionsFile, outputDir, config = {} }) {
 
   // Handle both old format (array) and new format (object with actions array)
   const rawActions = Array.isArray(data) ? data : data.actions;
-  const viewport = data.viewport || { width: 1280, height: 720 };
+  const viewport = normalizeViewport(data.viewport);
 
   // Filter to actionable items (click, fill)
   const actionableTypes = ['click', 'fill', 'hover'];
