@@ -29,6 +29,9 @@ exports.default = async function(context) {
 
   if (useAsar) {
     await replaceInAsar(resourcesDir, sourceNodeModules);
+    if (platform === 'mac') {
+      updateAsarIntegrity(path.join(resourcesDir, '..', 'Info.plist'), path.join(resourcesDir, 'app.asar'));
+    }
   } else {
     replaceInAppDir(path.join(resourcesDir, 'app'), sourceNodeModules);
   }
@@ -74,6 +77,26 @@ async function replaceInAsar(resourcesDir, sourceNodeModules) {
 
   // Clean up temp directory
   fs.rmSync(tempAppDir, { recursive: true, force: true });
+}
+
+/**
+ * electron-builder records the asar header hash in Info.plist before this hook
+ * runs. Repacking changes the header, so refresh the hash (before signing) or
+ * Electron's asar integrity check would reject the app if that fuse is enabled.
+ */
+function updateAsarIntegrity(infoPlistPath, asarPath) {
+  const crypto = require('crypto');
+  const { execFileSync } = require('child_process');
+  const asar = require('@electron/asar');
+
+  const { headerString } = asar.getRawHeader(asarPath);
+  const hash = crypto.createHash('sha256').update(headerString).digest('hex');
+  execFileSync('plutil', [
+    '-replace', 'ElectronAsarIntegrity',
+    '-json', JSON.stringify({ 'Resources/app.asar': { algorithm: 'SHA256', hash } }),
+    infoPlistPath,
+  ]);
+  console.log(`  Updated ElectronAsarIntegrity hash: ${hash}`);
 }
 
 function replaceInAppDir(appDir, sourceNodeModules) {
