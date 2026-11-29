@@ -9,6 +9,9 @@ let ctx;
 
 test.beforeEach(async () => {
   ctx = await launchApp();
+  // Needs an OS secret store (Keychain, libsecret, DPAPI); headless CI Linux has none.
+  const available = await ctx.app.evaluate(({ safeStorage }) => safeStorage.isAsyncEncryptionAvailable());
+  test.skip(!available, 'safeStorage encryption is not available on this machine');
 });
 
 test.afterEach(async () => {
