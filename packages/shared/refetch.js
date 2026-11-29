@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const { generateMarkdown } = require('./markdown-generator');
+const { normalizeViewport } = require('./script-generator');
 
 // Lazy load blur processor and annotation renderer (require sharp)
 function getBlurProcessor() {
@@ -51,7 +52,8 @@ async function refetchScreenshots(recordingDir, options = {}) {
     return { success: false, error: `Failed to parse actions.json: ${error.message}` };
   }
 
-  const { viewport = { width: 1280, height: 720 }, actions = [] } = recording;
+  const { actions = [] } = recording;
+  const viewport = normalizeViewport(recording.viewport);
 
   // Ensure screenshots directory exists
   fs.mkdirSync(screenshotsDir, { recursive: true });

@@ -3,4 +3,4 @@
 '@doc-recorder/shared': patch
 ---
 
-Desktop recordings now record the start URL and each page navigation, and store the viewport as width and height. Replay scripts previously started on a blank page with an undefined viewport and crashed, and refetch had no page to load. Replay scripts generated from older recordings with a "WIDTHxHEIGHT" viewport now use it instead of crashing.
+Desktop recordings now record the start URL and each page navigation, and store the viewport as width and height. Replay scripts from new recordings open the right page at the right size, and refetch can load them. Recordings made with earlier desktop versions have no navigation steps, so their replay scripts and refetch still need re-recording or a `goto` step added to `actions.json`. Their "WIDTHxHEIGHT" viewport is now read correctly by script generation, refetch, GIF and video generation.
