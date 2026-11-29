@@ -4,6 +4,16 @@ const { registerIpcHandlers } = require('./ipc-handlers');
 const { initSettingsStore, getSettingsStore } = require('./settings-store');
 const { initAutoUpdater } = require('./auto-updater');
 
+// Automation and e2e runs point all app data (settings, session, single-instance
+// lock) at a throwaway directory. Must run before requestSingleInstanceLock().
+if (process.env.DOC_RECORDER_USER_DATA_DIR) {
+  app.setPath('userData', process.env.DOC_RECORDER_USER_DATA_DIR);
+}
+
+// Background mode (e2e runs): never show, focus or Dock-activate the app, so
+// tests can run while you keep working. Rendering and capturePage still work.
+const isBackground = !!process.env.DOC_RECORDER_BACKGROUND;
+
 let mainWindow;
 
 function createWindow() {
@@ -26,6 +36,12 @@ function createWindow() {
     icon: path.join(__dirname, '../../assets/icons/icon.ico'),
     title: 'Documentation Recorder'
   };
+
+  if (isBackground) {
+    windowOptions.show = false;
+    windowOptions.paintWhenInitiallyHidden = true;
+    windowOptions.webPreferences.backgroundThrottling = false;
+  }
 
   // macOS: position native traffic lights
   if (process.platform === 'darwin') {
@@ -89,10 +105,13 @@ if (!gotTheLock) {
   });
 
   app.whenReady().then(async () => {
+    if (isBackground && app.dock) app.dock.hide();
     await initSettingsStore();
     registerIpcHandlers();
     createWindow();
-    initAutoUpdater(mainWindow);
+    if (!process.env.DOC_RECORDER_NO_UPDATE_CHECK) {
+      initAutoUpdater(mainWindow);
+    }
     Menu.setApplicationMenu(null);
 
     app.on('activate', () => {
