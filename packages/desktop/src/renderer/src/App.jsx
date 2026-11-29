@@ -1551,37 +1551,32 @@ function AppContent() {
   const handleSaveProject = useCallback(
     async (projectData) => {
       try {
+        const result = state.editingProjectId
+          ? await api.updateProject(state.editingProjectId, projectData)
+          : await api.createProject(projectData);
+
+        if (!result.success) {
+          // Keep the dialog open so the user can correct the problem.
+          dispatch({ type: 'SET_STATUS', payload: `Project save error: ${result.error}` });
+          return result;
+        }
+
+        const data = await api.getProjects();
+        dispatch({ type: 'SET_PROJECTS', payload: data.projects || [] });
         if (state.editingProjectId) {
-          const result = await api.updateProject(
-            state.editingProjectId,
-            projectData
-          );
-          if (result.success) {
-            const data = await api.getProjects();
-            dispatch({ type: 'SET_PROJECTS', payload: data.projects || [] });
-            if (state.currentProjectId === state.editingProjectId) {
-              dispatch({
-                type: 'SET_CURRENT_PROJECT',
-                payload: result.project,
-              });
-            }
-            dispatch({ type: 'SET_STATUS', payload: 'Project updated' });
+          if (state.currentProjectId === state.editingProjectId) {
+            dispatch({ type: 'SET_CURRENT_PROJECT', payload: result.project });
           }
+          dispatch({ type: 'SET_STATUS', payload: 'Project updated' });
         } else {
-          const result = await api.createProject(projectData);
-          if (result.success) {
-            const data = await api.getProjects();
-            dispatch({ type: 'SET_PROJECTS', payload: data.projects || [] });
-            await selectProject(result.project);
-            dispatch({ type: 'SET_STATUS', payload: 'Project created' });
-          }
+          await selectProject(result.project);
+          dispatch({ type: 'SET_STATUS', payload: 'Project created' });
         }
         dispatch({ type: 'CLOSE_PROJECT_MODAL' });
+        return result;
       } catch (err) {
-        dispatch({
-          type: 'SET_STATUS',
-          payload: `Project save error: ${err.message}`,
-        });
+        dispatch({ type: 'SET_STATUS', payload: `Project save error: ${err.message}` });
+        return { success: false, error: err.message };
       }
     },
     [api, state.editingProjectId, state.currentProjectId, selectProject, dispatch]
