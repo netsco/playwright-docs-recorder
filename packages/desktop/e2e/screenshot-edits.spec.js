@@ -31,6 +31,14 @@ test('blurs a screenshot region with sharp and resets to the original', async ()
   await expect.poll(() => fs.existsSync(screenshotPath)).toBe(true);
   const original = fs.readFileSync(screenshotPath);
 
+  // The editor view and screenshot editor are lazy-loaded chunks.
+  await window.locator('[data-edit-screenshot="screenshot-001.png"]').first().click();
+  const selectTool = window.getByRole('button', { name: 'Select (click to select and edit items)' });
+  await expect(selectTool).toBeVisible();
+  await expect(window.locator('canvas').first()).toBeVisible();
+  await window.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(selectTool).toBeHidden();
+
   const { projects } = await window.evaluate(() => window.electronAPI.getProjects());
   const edit = {
     recordingId: 'edits',
