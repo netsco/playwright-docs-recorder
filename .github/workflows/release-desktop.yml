@@ -46,6 +46,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # npm only installs sharp's native binaries for the runner's architecture
+      # (arm64). Add the x64 ones for the Intel DMG; afterPack keeps the
+      # matching set in each build.
+      - name: Add x64 sharp binaries (macOS)
+        if: matrix.platform == 'mac'
+        run: |
+          SHARP_DARWIN=$(node -p "require('./node_modules/sharp/package.json').optionalDependencies['@img/sharp-darwin-x64']")
+          LIBVIPS_DARWIN=$(node -p "require('./node_modules/sharp/package.json').optionalDependencies['@img/sharp-libvips-darwin-x64']")
+          npm install --no-save --force "@img/sharp-darwin-x64@$SHARP_DARWIN" "@img/sharp-libvips-darwin-x64@$LIBVIPS_DARWIN"
+
       - name: Build renderer
         working-directory: packages/desktop
         run: npm run build:renderer
@@ -71,19 +81,30 @@ jobs:
         if: matrix.platform == 'mac'
         run: brew install p7zip
 
-      # Notarisation uses an App Store Connect API key; electron-builder wants it as a file.
-      - name: Write App Store Connect API key (macOS)
+      # Sign with the Developer ID certificate and notarise with an App Store
+      # Connect API key when the secrets exist. Each variable is exported only
+      # when set: electron-builder fails on an empty CSC_LINK, so without the
+      # secrets the build stays unsigned as before.
+      - name: Configure macOS signing
         if: matrix.platform == 'mac'
         env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
+          if [ -n "$MAC_CERT_P12_BASE64" ]; then
+            echo "CSC_LINK=$MAC_CERT_P12_BASE64" >> "$GITHUB_ENV"
+            echo "CSC_KEY_PASSWORD=$MAC_CERT_PASSWORD" >> "$GITHUB_ENV"
+          fi
           if [ -n "$APPLE_API_KEY_P8" ]; then
             printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
             echo "APPLE_API_KEY=$RUNNER_TEMP/apple-api-key.p8" >> "$GITHUB_ENV"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID" >> "$GITHUB_ENV"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER" >> "$GITHUB_ENV"
           fi
 
-      # Signs with the Developer ID certificate and notarises when the secrets
-      # are set; otherwise builds unsigned as before.
       - name: Build Electron app (macOS)
         if: matrix.platform == 'mac'
         working-directory: packages/desktop
@@ -91,10 +112,6 @@ jobs:
         env:
           USE_SYSTEM_7ZA: true
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
 
       - name: Install 7-Zip (Linux)
         if: matrix.platform == 'linux'

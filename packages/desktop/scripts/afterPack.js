@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 exports.default = async function(context) {
-  const { appOutDir, packager } = context;
+  const { appOutDir, packager, arch } = context;
   const platform = packager.platform.name;
   const useAsar = packager.config.asar !== false;
 
@@ -28,7 +28,7 @@ exports.default = async function(context) {
   console.log(`afterPack: Platform=${platform}, asar=${useAsar}, resourcesDir=${resourcesDir}`);
 
   if (useAsar) {
-    await replaceInAsar(resourcesDir, sourceNodeModules);
+    await replaceInAsar(resourcesDir, sourceNodeModules, platform === 'mac' ? archName(arch) : null);
     if (platform === 'mac') {
       updateAsarIntegrity(path.join(resourcesDir, '..', 'Info.plist'), path.join(resourcesDir, 'app.asar'));
     }
@@ -39,7 +39,36 @@ exports.default = async function(context) {
   console.log('afterPack: Done');
 };
 
-async function replaceInAsar(resourcesDir, sourceNodeModules) {
+// electron-builder's Arch enum: 0 ia32, 1 x64, 2 armv7l, 3 arm64, 4 universal.
+function archName(arch) {
+  return { 1: 'x64', 3: 'arm64' }[arch] || null;
+}
+
+/**
+ * Release builds install sharp's native packages for both Mac architectures.
+ * Keep only the ones matching this build so each DMG ships one set.
+ */
+function pruneOtherArchSharp(nodeModulesDir, keepArch) {
+  const imgDir = path.join(nodeModulesDir, '@img');
+  if (!keepArch || !fs.existsSync(imgDir)) return;
+  for (const entry of fs.readdirSync(imgDir)) {
+    const match = entry.match(/-darwin-(x64|arm64)$/);
+    if (match && match[1] !== keepArch) {
+      fs.rmSync(path.join(imgDir, entry), { recursive: true, force: true });
+      console.log(`  Removed @img/${entry} (not ${keepArch})`);
+    }
+  }
+  const kept = fs.readdirSync(imgDir).filter((e) => e.endsWith(`-darwin-${keepArch}`));
+  if (kept.length === 0) {
+    const message = `No sharp binaries for darwin-${keepArch}; screenshot editing will fail in this build. ` +
+      `Install @img/sharp-darwin-${keepArch} and @img/sharp-libvips-darwin-${keepArch} before building.`;
+    // Release builds must ship working binaries; local builds only warn.
+    if (process.env.CI) throw new Error(message);
+    console.warn(`  Warning: ${message}`);
+  }
+}
+
+async function replaceInAsar(resourcesDir, sourceNodeModules, keepArch) {
   const asar = require('@electron/asar');
   const asarPath = path.join(resourcesDir, 'app.asar');
   const asarUnpackedDir = path.join(resourcesDir, 'app.asar.unpacked');
@@ -62,6 +91,7 @@ async function replaceInAsar(resourcesDir, sourceNodeModules) {
   }
   console.log('  Copying production dependencies...');
   copyRecursiveSync(sourceNodeModules, nodeModulesDir);
+  pruneOtherArchSharp(nodeModulesDir, keepArch);
 
   // Remove old asar and unpacked directory
   fs.unlinkSync(asarPath);
