@@ -29,8 +29,18 @@ async function launchApp() {
     JSON.stringify({ outputDir, windowBounds: { width: 1400, height: 900 } })
   );
 
+  // E2E_APP_PATH runs the suite against a packaged build, e.g.
+  // "dist/mac-arm64/Documentation Recorder.app/Contents/MacOS/Documentation Recorder".
+  const packaged = process.env.E2E_APP_PATH
+    ? { executablePath: path.resolve(DESKTOP_DIR, process.env.E2E_APP_PATH), args: [] }
+    : { args: ['.'] };
+
   const app = await electron.launch({
-    args: ['.'],
+    ...packaged,
+    // safeStorage would otherwise use the real macOS login keychain, and each
+    // unsigned build prompts for access to it. The mock keystore keeps tests
+    // off your keychain entirely.
+    args: [...packaged.args, '--use-mock-keychain'],
     cwd: DESKTOP_DIR,
     env: {
       ...process.env,
