@@ -4,6 +4,34 @@ const path = require('path');
 
 const AUTH_FILE = 'auth-state.enc';
 
+// Uses the async safeStorage API; the sync one is deprecated in Electron 45 and
+// removed in 46. decryptStringAsync also reads files written by encryptString.
+
+async function writeEncrypted(filePath, payload) {
+  const encrypted = await safeStorage.encryptStringAsync(JSON.stringify(payload));
+  const fileData = JSON.stringify({
+    encrypted: true,
+    data: encrypted.toString('base64'),
+  });
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, fileData, 'utf8');
+}
+
+async function readEncrypted(filePath) {
+  const fileData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(
+    Buffer.from(fileData.data, 'base64')
+  );
+  const payload = JSON.parse(result);
+  if (shouldReEncrypt) {
+    // The OS key was rotated or upgraded; store it under the current key.
+    await writeEncrypted(filePath, payload).catch((err) => {
+      console.warn('Failed to re-encrypt auth state:', err);
+    });
+  }
+  return payload;
+}
+
 /**
  * Save encrypted auth state (cookies) for a project.
  * @param {string} projectFolder - Absolute path to the project folder
@@ -11,7 +39,7 @@ const AUTH_FILE = 'auth-state.enc';
  * @returns {Promise<{success: boolean, cookieCount?: number, error?: string}>}
  */
 async function saveAuthState(projectFolder, sourceUrl) {
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     return { success: false, error: 'Encryption not available on this system' };
   }
 
@@ -33,14 +61,7 @@ async function saveAuthState(projectFolder, sourceUrl) {
       })),
     };
 
-    const encrypted = safeStorage.encryptString(JSON.stringify(payload));
-    const fileData = JSON.stringify({
-      encrypted: true,
-      data: encrypted.toString('base64'),
-    });
-
-    fs.mkdirSync(projectFolder, { recursive: true });
-    fs.writeFileSync(path.join(projectFolder, AUTH_FILE), fileData, 'utf8');
+    await writeEncrypted(path.join(projectFolder, AUTH_FILE), payload);
 
     return { success: true, cookieCount: cookies.length };
   } catch (err) {
@@ -56,7 +77,7 @@ async function saveAuthState(projectFolder, sourceUrl) {
  * @returns {Promise<{success: boolean, cookieCount?: number, error?: string}>}
  */
 async function loadAuthState(projectFolder) {
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     return { success: false, error: 'Encryption not available on this system' };
   }
 
@@ -66,9 +87,7 @@ async function loadAuthState(projectFolder) {
   }
 
   try {
-    const fileData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    const decrypted = safeStorage.decryptString(Buffer.from(fileData.data, 'base64'));
-    const payload = JSON.parse(decrypted);
+    const payload = await readEncrypted(filePath);
 
     // Clear existing cookies
     const existing = await session.defaultSession.cookies.get({});
@@ -127,10 +146,10 @@ function deleteAuthState(projectFolder) {
 /**
  * Get metadata about saved auth state (without returning cookies).
  * @param {string} projectFolder - Absolute path to the project folder
- * @returns {{exists: boolean, savedAt?: string, cookieCount?: number, sourceUrl?: string}}
+ * @returns {Promise<{exists: boolean, savedAt?: string, cookieCount?: number, sourceUrl?: string}>}
  */
-function getAuthStateInfo(projectFolder) {
-  if (!safeStorage.isEncryptionAvailable()) {
+async function getAuthStateInfo(projectFolder) {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     return { exists: false };
   }
 
@@ -140,9 +159,7 @@ function getAuthStateInfo(projectFolder) {
   }
 
   try {
-    const fileData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    const decrypted = safeStorage.decryptString(Buffer.from(fileData.data, 'base64'));
-    const payload = JSON.parse(decrypted);
+    const payload = await readEncrypted(filePath);
 
     return {
       exists: true,

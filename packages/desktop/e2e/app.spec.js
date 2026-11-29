@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
-const { launchApp, createProject, FIXTURE_ORIGIN } = require('./helpers');
+const { launchApp, createProject, stubOpenDialog, FIXTURE_ORIGIN } = require('./helpers');
 
 let ctx;
 
@@ -45,4 +45,34 @@ test('creates a project and opens the new recording form', async () => {
   // Persists across a reload of the renderer.
   await window.reload();
   await expect(window.getByText('Docs Project').first()).toBeVisible();
+});
+
+test('requires a project folder before creating a project', async () => {
+  const { window } = ctx;
+
+  await window.getByRole('button', { name: 'Create your first project' }).click();
+  const dialog = window.getByRole('dialog');
+  await dialog.getByLabel('Project Name').fill('No Folder');
+
+  await expect(dialog.getByText('Project Folder *')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+});
+
+test('keeps the dialog open and shows the error when creating a project fails', async () => {
+  const { app, window, outputDir } = ctx;
+  const folder = path.join(outputDir, 'shared-folder');
+
+  await createProject(app, window, { name: 'First', folder });
+  await window.getByRole('button', { name: 'Back to projects' }).click();
+
+  // A second project in the same folder is rejected by the main process.
+  await window.getByRole('button', { name: 'New Project' }).click();
+  const dialog = window.getByRole('dialog');
+  await dialog.getByLabel('Project Name').fill('Second');
+  await stubOpenDialog(app, folder);
+  await dialog.locator('button:has(svg.lucide-folder-open)').click();
+  await dialog.getByRole('button', { name: 'Create' }).click();
+
+  await expect(dialog.getByRole('alert')).toHaveText('A project already exists in this folder');
+  await expect(dialog).toBeVisible();
 });

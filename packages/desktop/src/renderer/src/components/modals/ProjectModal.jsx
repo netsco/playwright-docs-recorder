@@ -62,9 +62,13 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
   const [customHeight, setCustomHeight] = useState('950');
   const [injectCSS, setInjectCSS] = useState(false);
   const [customCSS, setCustomCSS] = useState('');
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
+      setError(null);
+      setSaving(false);
       if (editingProject) {
         setName(editingProject.name || '');
         setFolder(editingProject.folder || '');
@@ -120,14 +124,19 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
     }
   };
 
-  const handleSubmit = () => {
-    if (!name.trim()) return;
+  // Older projects may have no stored folder, so only new projects need one.
+  const canSubmit = !!name.trim() && (isEditing || !!folder.trim()) && !saving;
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
 
     const [vw, vh] = viewportPreset === 'custom'
       ? [Number(customWidth), Number(customHeight)]
       : viewportPreset.split('x').map(Number);
 
-    onSave({
+    setSaving(true);
+    setError(null);
+    const result = await onSave({
       id: editingProjectId || undefined,
       name: name.trim(),
       folder: folder.trim(),
@@ -140,6 +149,10 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
         customCSS: injectCSS ? customCSS : '',
       },
     });
+    setSaving(false);
+    if (result && !result.success) {
+      setError(result.error || 'Could not save the project');
+    }
   };
 
   return (
@@ -166,7 +179,9 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
 
           {/* Project Folder */}
           <div className="space-y-3">
-            <Label htmlFor="project-folder">Project Folder</Label>
+            <Label htmlFor="project-folder">
+              Project Folder <span className="text-red-400">*</span>
+            </Label>
             <div className="flex gap-2">
               <Input
                 id="project-folder"
@@ -185,6 +200,12 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
               </Button>
             </div>
           </div>
+
+          {error && (
+            <p role="alert" className="text-sm text-red-500">
+              {error}
+            </p>
+          )}
 
           {/* Description */}
           <div className="space-y-3">
@@ -325,7 +346,7 @@ export default function ProjectModal({ open, onOpenChange, editingProjectId, onS
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSubmit} disabled={!name.trim()}>
+            <Button onClick={handleSubmit} disabled={!canSubmit}>
               {isEditing ? 'Save' : 'Create'}
             </Button>
           </div>

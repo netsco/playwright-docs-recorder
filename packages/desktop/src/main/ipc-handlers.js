@@ -152,7 +152,7 @@ function registerIpcHandlers() {
     }
 
     const result = await dialog.showSaveDialog({
-      defaultPath: `${project.name.replace(/[<>:"/\\|?*]/g, '-')}.zip`,
+      defaultPath: path.join(app.getPath('downloads'), `${project.name.replace(/[<>:"/\\|?*]/g, '-')}.zip`),
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }]
     });
 
@@ -173,6 +173,7 @@ function registerIpcHandlers() {
     const outputDir = settings.get('outputDir');
 
     const result = await dialog.showOpenDialog({
+      defaultPath: app.getPath('downloads'),
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
       properties: ['openFile']
     });
@@ -500,6 +501,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('select-css-file', async () => {
     const result = await dialog.showOpenDialog({
+      defaultPath: app.getPath('documents'),
       filters: [{ name: 'CSS Files', extensions: ['css'] }],
       properties: ['openFile']
     });
