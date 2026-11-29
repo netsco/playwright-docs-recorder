@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo, lazy, Suspense } from 'react';
 import { AppProvider, useAppState, useAppDispatch } from '@/context/AppContext';
 import { useElectronAPI } from '@/hooks/useElectronAPI';
 import { Titlebar } from '@/components/layout/Titlebar';
@@ -8,7 +8,6 @@ import { StatusBar } from '@/components/layout/StatusBar';
 import { ProjectList } from '@/components/ProjectList';
 import { WelcomePanel } from '@/components/WelcomePanel';
 import { WebviewContainer } from '@/components/WebviewContainer';
-import { EditorPanel } from '@/components/EditorPanel';
 import { ActionLog } from '@/components/ActionLog';
 import ProjectModal from '@/components/modals/ProjectModal';
 import MoveRecordingModal from '@/components/modals/MoveRecordingModal';
@@ -19,8 +18,18 @@ import AboutModal from '@/components/modals/AboutModal';
 import TextInputModal from '@/components/modals/TextInputModal';
 
 import { ShortcutsPanel } from '@/components/ShortcutsPanel';
-import { StepsEditor } from '@/components/StepsEditor';
-import { ScreenshotEditor } from '@/components/ScreenshotEditor';
+
+// Loaded on demand: each is only shown in one view, and together with marked
+// they are a large part of the renderer bundle.
+const EditorPanel = lazy(() =>
+  import('@/components/EditorPanel').then((m) => ({ default: m.EditorPanel }))
+);
+const StepsEditor = lazy(() =>
+  import('@/components/StepsEditor').then((m) => ({ default: m.StepsEditor }))
+);
+const ScreenshotEditor = lazy(() =>
+  import('@/components/ScreenshotEditor').then((m) => ({ default: m.ScreenshotEditor }))
+);
 
 function formatActionMessage(action) {
   switch (action.type) {
@@ -1771,6 +1780,7 @@ function AppContent() {
 
         {/* Steps Editor toolbar (during steps editing) */}
         {state.currentView === 'recording' && state.isEditingSteps && (
+          <Suspense fallback={null}>
           <StepsEditor
             onSave={handleSaveSteps}
             onCancel={handleCancelStepsEditor}
@@ -1782,6 +1792,7 @@ function AppContent() {
             zoomMode={state.zoomMode}
             onZoomChange={handleZoomChange}
           />
+          </Suspense>
         )}
 
         {/* Content Area */}
@@ -1863,6 +1874,7 @@ function AppContent() {
           )}
 
           {state.currentView === 'editor' && (
+            <Suspense fallback={null}>
             <EditorPanel
               onBack={() => {
                 if (!confirmDiscardChanges()) return;
@@ -1876,6 +1888,7 @@ function AppContent() {
                 })
               }
             />
+            </Suspense>
           )}
 
           {/* Shortcuts Panel (during recording) */}
@@ -1966,6 +1979,7 @@ function AppContent() {
       />
 
       {screenshotEditorConfig && (
+        <Suspense fallback={null}>
         <ScreenshotEditor
           open={!!screenshotEditorConfig}
           recordingId={screenshotEditorConfig.recordingId}
@@ -1978,6 +1992,7 @@ function AppContent() {
           }}
           onOpenTextInput={(config) => setTextInputConfig(config)}
         />
+        </Suspense>
       )}
 
       {textInputConfig && (
