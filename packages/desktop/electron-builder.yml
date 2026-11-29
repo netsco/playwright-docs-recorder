@@ -1,6 +1,6 @@
 appId: com.docrecorder.app
 productName: Documentation Recorder
-electronVersion: "40.0.0"
+electronVersion: "45.4.1"
 
 directories:
   output: dist

@@ -26,7 +26,7 @@ const dependencies = [
   // adm-zip (project import/export)
   'adm-zip',
 
-  // electron-store v11 + conf v15 tree
+  // electron-store v12 + conf v16 tree
   'electron-store',
   'conf',
   'ajv',
@@ -48,6 +48,7 @@ const dependencies = [
   'uint8array-extras',
   'tagged-tag',
   'stubborn-utils',
+  'is-safe-filename',
 
   // electron-updater and dependencies
   'electron-updater',
