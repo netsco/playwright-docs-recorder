@@ -46,6 +46,11 @@ test('saves the login session encrypted when a recording stops', async () => {
 
 test('restores a session saved with the old synchronous encryption', async () => {
   const { app, window, outputDir } = ctx;
+  // The sync API can be unavailable where the async one works (headless Linux CI);
+  // such a machine could never have written a legacy file.
+  const syncAvailable = await app.evaluate(({ safeStorage }) => safeStorage.isEncryptionAvailable());
+  test.skip(!syncAvailable, 'synchronous safeStorage encryption is not available on this machine');
+
   const folder = path.join(outputDir, 'legacy-project');
   await createProject(app, window, { name: 'Legacy Project', folder, siteUrl: START_URL });
 
